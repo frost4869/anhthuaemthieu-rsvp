@@ -20,6 +20,10 @@
       fYes: "Yes, I'll be there",
       fNo: "Sorry, I can't make it",
       fGuests: "Number of guests (including you)",
+      fPhone: "Phone number",
+      fOptional: "(optional)",
+      fPhoneHint: "Optional. We'll only use it to send you a confirmation message closer to the event date, and it will not be shared with anyone.",
+      errPhone: "Please enter a valid phone number, or leave it blank.",
       fMessage: "Question for the speaker (optional)",
       fMessagePh: "Questions are kept anonymous, and the speaker will answer them during the program",
       fSubmit: "Send RSVP",
@@ -75,6 +79,10 @@
       fYes: "Có, tôi sẽ tham dự",
       fNo: "Tôi không tham dự được",
       fGuests: "Số khách (bao gồm anh/chị)",
+      fPhone: "Số điện thoại",
+      fOptional: "(không bắt buộc)",
+      fPhoneHint: "Không bắt buộc. Chúng tôi chỉ dùng số này để nhắn xác nhận lại khi gần đến ngày diễn ra sự kiện và sẽ không chia sẻ cho bất kỳ ai.",
+      errPhone: "Số điện thoại chưa hợp lệ, hoặc anh/chị có thể để trống.",
       fMessage: "Câu hỏi dành cho diễn giả (không bắt buộc)",
       fMessagePh: "Câu hỏi sẽ được ẩn danh và diễn giả sẽ giải đáp trong chương trình",
       fSubmit: "Gửi xác nhận",
@@ -298,18 +306,23 @@
   const attendingVal = () => (form.querySelector('input[name="attending"]:checked') || {}).value;
   form.querySelectorAll('input[name="attending"]').forEach((r) =>
     r.addEventListener("change", () => {
-      $("guestsField").hidden = attendingVal() !== "yes";
+      $("guestsField").hidden = $("phoneField").hidden = attendingVal() !== "yes";
       $("errAttending").hidden = true;
     }));
 
   const showErr = (id, key) => { const el = $(id); el.textContent = key ? t(key) : ""; el.hidden = !key; };
-  let errState = { name: false, attending: false, send: false };
+  let errState = { name: false, attending: false, phone: false, send: false };
   function renderErrors() {
     showErr("errName", errState.name && "errName");
     showErr("errAttending", errState.attending && "errAttending");
+    showErr("errPhone", errState.phone && "errPhone");
     showErr("errForm", errState.send); // false, or an i18n key: errSend / errBusy / errClosed
     $("name").closest(".field").classList.toggle("invalid", errState.name);
+    $("phone").closest(".field").classList.toggle("invalid", errState.phone);
   }
+
+  // Optional: blank is fine; otherwise only phone-like characters and 8–15 digits.
+  const phoneOk = (s) => !s || (/^[\d\s+().-]+$/.test(s) && s.replace(/\D/g, "").length >= 8 && s.replace(/\D/g, "").length <= 15);
 
   function rsvpId() {
     let id = store.get("rsvp.id");
@@ -336,16 +349,19 @@
     e.preventDefault();
     const name = $("name").value.trim();
     const attending = attendingVal();
-    errState = { name: !name, attending: !attending, send: false };
+    const phone = attending === "yes" ? $("phone").value.trim() : "";
+    errState = { name: !name, attending: !attending, phone: !phoneOk(phone), send: false };
     renderErrors();
     if (errState.name) return void $("name").focus();
     if (errState.attending) return;
+    if (errState.phone) return void $("phone").focus();
 
     const payload = {
       id: rsvpId(),
       name,
       attending,
       guests: attending === "yes" ? clampGuests() : 0,
+      phone,
       message: $("message").value.trim(),
       lang,
       website: form.elements.website.value, // honeypot
@@ -395,7 +411,8 @@
       $("name").value = last.name;
       $("message").value = last.message || "";
       form.querySelector(`input[name="attending"][value="${last.attending}"]`).checked = true;
-      $("guestsField").hidden = last.attending !== "yes";
+      $("guestsField").hidden = $("phoneField").hidden = last.attending !== "yes";
+      $("phone").value = last.phone || "";
       guests.value = Math.min(C.maxGuests, Math.max(1, last.guests || 1));
       submitted = { name: last.name, attending: last.attending, guests: last.attending === "yes" ? Number(guests.value) : 0 };
       applyLang();

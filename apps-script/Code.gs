@@ -14,7 +14,10 @@ const MIN_ELAPSED_MS = 2500;   // the page reports how long the form was open; s
 
 const RSVP_SHEET = 'RSVP';
 const SUMMARY_SHEET = 'Summary';
-const HEADERS = ['Updated at', 'Name', 'Attending', 'Guests', 'Message', 'Lang', 'ID'];
+// Phone is last so sheets created before it existed keep their column layout (ID stays in column G).
+const HEADERS = ['Updated at', 'Name', 'Attending', 'Guests', 'Message', 'Lang', 'ID', 'Phone'];
+const ID_COL = 7;
+const PHONE_COL = 8;
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -43,13 +46,15 @@ function doPost(e) {
     const id = clip_(d.id, 64);
 
     const sheet = ensureSheets_();
-    const row = [new Date(), safe_(name), attending, guests, safe_(clip_(d.message, 1000)), d.lang === 'vi' ? 'vi' : 'en', id];
+    // Optional phone (only kept for attending guests): digits and + ( ) . - space only, so nothing can act as a formula.
+    const phone = attending === 'Yes' ? clip_(String(d.phone || '').replace(/[^\d\s+().-]/g, ''), 20) : '';
+    const row = [new Date(), safe_(name), attending, guests, safe_(clip_(d.message, 1000)), d.lang === 'vi' ? 'vi' : 'en', id, phone];
 
     // Same device re-submitting → update its row instead of adding a duplicate.
     let target = 0;
     const last = sheet.getLastRow();
     if (id && last > 1) {
-      const ids = sheet.getRange(2, HEADERS.length, last - 1, 1).getValues();
+      const ids = sheet.getRange(2, ID_COL, last - 1, 1).getValues();
       for (let i = 0; i < ids.length; i++) if (ids[i][0] === id) { target = i + 2; break; }
     }
     if (target) {
@@ -61,7 +66,7 @@ function doPost(e) {
 
     if (NOTIFY_EMAIL) {
       MailApp.sendEmail(NOTIFY_EMAIL, 'RSVP: ' + name + ' – ' + attending + (guests ? ' (' + guests + ')' : ''),
-        'Name: ' + name + '\nAttending: ' + attending + '\nGuests: ' + guests + '\nMessage: ' + (d.message || '-'));
+        'Name: ' + name + '\nAttending: ' + attending + '\nGuests: ' + guests + '\nPhone: ' + (phone || '-') + '\nMessage: ' + (d.message || '-'));
     }
     return json_({ ok: true });
   } catch (err) {
@@ -82,6 +87,12 @@ function ensureSheets_() {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
     sheet.setFrozenRows(1);
     sheet.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm');
+    sheet.getRange(1, PHONE_COL, sheet.getMaxRows(), 1).setNumberFormat('@');
+  }
+  // Existing sheets: add the Phone column once. Plain-text format keeps the leading 0 (and a leading +).
+  if (!sheet.getRange(1, PHONE_COL).getValue()) {
+    sheet.getRange(1, PHONE_COL).setValue('Phone').setFontWeight('bold');
+    sheet.getRange(1, PHONE_COL, sheet.getMaxRows(), 1).setNumberFormat('@');
   }
   if (!ss.getSheetByName(SUMMARY_SHEET)) {
     const s = ss.insertSheet(SUMMARY_SHEET);

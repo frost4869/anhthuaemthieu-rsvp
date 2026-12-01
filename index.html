@@ -136,6 +136,13 @@
             </div>
           </div>
 
+          <div class="field" id="phoneField" hidden>
+            <label for="phone"><span data-i18n="fPhone"></span> <span class="opt" data-i18n="fOptional"></span></label>
+            <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" aria-describedby="phoneHint errPhone">
+            <p class="hint" id="phoneHint" data-i18n="fPhoneHint"></p>
+            <p class="err" id="errPhone" role="alert" hidden></p>
+          </div>
+
           <div class="field">
             <label for="message" data-i18n="fMessage"></label>
             <textarea id="message" name="message" rows="3" maxlength="1000" data-i18n-ph="fMessagePh"></textarea>
